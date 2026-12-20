@@ -1,0 +1,45 @@
+WARNING:__main__:Torch is not installed. Some functionalities may not be available. torch.manual_seed not called.
+set_generation_config is not implemented for Qwen3_5_VLLM_OAI_Model, its generation args are set in generation_kwargs in class ctor
+Load model success
+Num of sample in macos_common_macos: 65 * 1 * 1 * 1 = 65
+Num of sample in davinci_macos: 44 * 1 * 1 * 1 = 44
+Num of sample in vmware_macos: 41 * 1 * 1 * 1 = 41
+Num of sample in unreal_engine_windows: 35 * 1 * 1 * 1 = 35
+Num of sample in pycharm_macos: 78 * 1 * 1 * 1 = 78
+Num of sample in excel_macos: 64 * 1 * 1 * 1 = 64
+Num of sample in linux_common_linux: 50 * 1 * 1 * 1 = 50
+Num of sample in android_studio_macos: 80 * 1 * 1 * 1 = 80
+Num of sample in autocad_windows: 34 * 1 * 1 * 1 = 34
+Num of sample in fruitloops_windows: 57 * 1 * 1 * 1 = 57
+Num of sample in stata_windows: 49 * 1 * 1 * 1 = 49
+Num of sample in word_macos: 84 * 1 * 1 * 1 = 84
+Num of sample in illustrator_windows: 31 * 1 * 1 * 1 = 31
+Num of sample in powerpoint_windows: 82 * 1 * 1 * 1 = 82
+Num of sample in blender_windows: 71 * 1 * 1 * 1 = 71
+Num of sample in photoshop_windows: 51 * 1 * 1 * 1 = 51
+Num of sample in windows_common_windows: 81 * 1 * 1 * 1 = 81
+Num of sample in origin_windows: 62 * 1 * 1 * 1 = 62
+Num of sample in eviews_windows: 50 * 1 * 1 * 1 = 50
+Num of sample in solidworks_windows: 77 * 1 * 1 * 1 = 77
+Num of sample in matlab_macos: 93 * 1 * 1 * 1 = 93
+Num of sample in premiere_windows: 52 * 1 * 1 * 1 = 52
+Num of sample in vscode_macos: 55 * 1 * 1 * 1 = 55
+Num of sample in inventor_windows: 70 * 1 * 1 * 1 = 70
+Num of sample in quartus_windows: 45 * 1 * 1 * 1 = 45
+Num of sample in vivado_windows: 80 * 1 * 1 * 1 = 80
+Total tasks: 1581
+
+Total time: 492.07s, avg time per task: 0.311s
+INFO:root:Evaluation of ScreenSpot finished.
+Overall metrics: {
+  "num_correct_action": 1319,
+  "num_total": 1581,
+  "wrong_format_num": 0,
+  "action_acc": 0.8342820999367488,
+  "text_acc": 0.9273285568065507,
+  "icon_acc": 0.6837748344370861
+}
+Timing: {
+  "total_time_sec": 492.0697777271271,
+  "avg_time_per_task_sec": 0.3112395811050772
+}

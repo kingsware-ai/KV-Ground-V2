@@ -1,0 +1,2 @@
+host=h100 run=t1_r1 tier=t1 agent='' start=2026-12-19T19:42:18Z server: max_model_len=65536 max_pixels=48000000 dp=8 tp=1 max_num_seqs=16; decoding: t=0 thinking max_tokens=16384
+end=2026-12-19T19:47:29Z

@@ -1,0 +1,5 @@
+# Exact client versions of the released results (Python 3.12.13). The model runs in a vLLM server (see REPRODUCE.md),
+# so the client needs no torch. Pillow does the resizing, the PNG encoding and the judge-image labels: keep its version.
+Pillow==13.0.0
+httpx==0.29.0
+tqdm==4.66.5

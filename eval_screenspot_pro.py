@@ -1,19 +1,26 @@
 import copy
 import itertools
 
-import torch
 import json
-import re
 import argparse
 import os
-from PIL import Image
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 
 from model_factory import build_model
 
 logging.basicConfig(level=logging.INFO)
-torch.manual_seed(114514)
+
+logger = logging.getLogger(__name__)
+
+# if torch is installed
+try:
+    import torch
+    torch.manual_seed(114514)
+except ImportError:
+    logger.warning("Torch is not installed. Some functionalities may not be available. torch.manual_seed not called.")
 
 GT_TYPES = ['positive', 'negative']
 INSTRUCTION_STYLES = ['instruction', 'action', 'description']
@@ -30,7 +37,15 @@ def parse_args():
     parser.add_argument('--language', type=str, required=True, choices=LANGUAGES + ['all'], default='en', help="Language to use.")
     parser.add_argument('--gt_type', type=str, required=True, choices=GT_TYPES + ['all'], help="Ground truth type: 'positive' or 'negative'.")
     parser.add_argument('--log_path', type=str, required=True)
-
+    parser.add_argument('--endpoint_url', type=str, required=False)
+    parser.add_argument('--served_model_name', type=str, required=False)
+    parser.add_argument('--generation_kwargs', type=json.loads, required=False, default="{}")
+    parser.add_argument('--timeout', type=int, required=False, default=60)
+    parser.add_argument('--num_workers', type=int, required=False, default=1, help="Concurrent inference threads; >1 only for thread-safe remote-endpoint models.")
+    # Agent options (Qwen3_5_VLLM_OAI_Model only); scripts/verify_run.sh gives the released tiers t1-t4.
+    parser.add_argument('--zoomin', action='store_true', help="Zoom-in agent (tiers 2, 3): pass 1 on the full image, pass 2 on a crop around the pass-1 click.")
+    parser.add_argument('--prescale', action='store_true', help="Upscale the image before grounding (tier 3, with --zoomin). Server max_pixels must cover the upscaled size.")
+    parser.add_argument('--self_verify', action='store_true', help="Self-verify agent (tier 4): judged zoom-in, region search, multi-view vote and pairwise checks; includes its own prescale.")
     args = parser.parse_args()
     return args
 
@@ -142,7 +157,6 @@ def eval_sample_positive_gt(sample, response):
     bbox = [bbox[0] / img_size[0], bbox[1] / img_size[1], bbox[2] / img_size[0], bbox[3] / img_size[1]]
     
     click_point = response["point"]  # may be none
-    print(click_point)
     if click_point is None:
         return "wrong_format"
     # Check if the predicted point falls in the ground truth box
@@ -386,15 +400,29 @@ def main(args):
         print(f"Num of sample in {task_filename}: {len(task_data)} * {len(inst_styles)} * {len(gt_types)} * {len(languages)} = {len(task_data) * len(inst_styles) * len(gt_types) * len(languages)}")
     print(f"Total tasks: {len(tasks_to_run)}")
 
+    def infer(sample):
+        img_path = os.path.join(args.screenspot_imgs, sample["img_filename"])
+        if sample["gt_type"] == "positive":
+            return model.ground_only_positive(instruction=sample["prompt_to_evaluate"], image=img_path)
+        elif sample["gt_type"] == "negative":
+            return model.ground_allow_negative(instruction=sample["prompt_to_evaluate"], image=img_path)
+
+    # Run inference concurrently (threads: requests are I/O-bound); tqdm advances on completion, responses keep input order
+    start_time = time.time()
+    with ThreadPoolExecutor(max_workers=args.num_workers) as executor:
+        futures = [executor.submit(infer, t) for t in tasks_to_run]
+        for _ in tqdm(as_completed(futures), total=len(futures)):
+            pass
+        responses = [f.result() for f in futures]
+    total_time = time.time() - start_time
+    avg_time = total_time / max(len(tasks_to_run), 1)
+    print(f"Total time: {total_time:.2f}s, avg time per task: {avg_time:.3f}s")
+
     results = []
-    for sample in tqdm(tasks_to_run):
+    for sample, response in zip(tasks_to_run, responses):
         filename = sample["img_filename"]
         img_path = os.path.join(args.screenspot_imgs, filename)
 
-        if task_instance["gt_type"] == "positive":
-            response = model.ground_only_positive(instruction=sample["prompt_to_evaluate"], image=img_path)
-        elif task_instance["gt_type"] == "negative":
-            response = model.ground_allow_negative(instruction=sample["prompt_to_evaluate"], image=img_path)
         # print(response)
         point = response["point"]
         img_size = sample["img_size"]
@@ -415,6 +443,10 @@ def main(args):
             "pred": point_in_pixel, 
             "raw_response": response["raw_response"]
         }
+        # Keep agent-specific fields (e.g. zoom-in steps, prescale, grid-rank layout) for analysis
+        for key, value in response.items():
+            if key not in ("result", "format", "raw_response", "bbox", "point"):
+                sample_result.setdefault(key, value)  # never overwrite the eval's own fields
         
         if sample["gt_type"] == "positive":
             correctness = eval_sample_positive_gt(sample, response)
@@ -433,12 +465,17 @@ def main(args):
         results.append(sample_result)
         
     result_report = evaluate(results)
+    result_report["timing"] = {"total_time_sec": total_time, "avg_time_per_task_sec": avg_time}
     # Save to file
     os.makedirs(os.path.dirname(args.log_path), exist_ok=True)
     with open(args.log_path, 'w') as f:
         json.dump(result_report, f, indent=4)
     logging.info("Evaluation of ScreenSpot finished.")
+    print("Overall metrics:", json.dumps(result_report["metrics"]["overall"], indent=2))
+    print("Timing:", json.dumps(result_report["timing"], indent=2))
 
 
 if __name__ == "__main__":
+    # make httpx log less verbose
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     main(parse_args())

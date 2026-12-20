@@ -1,0 +1,2 @@
+host=h100 run=t4_r2 tier=t4 agent='--self_verify' start=2026-12-19T11:29:01Z server: max_model_len=65536 max_pixels=48000000 dp=8 tp=1 max_num_seqs=16; decoding: t=0 thinking max_tokens=16384
+end=2026-12-19T15:19:27Z

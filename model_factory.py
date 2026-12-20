@@ -52,6 +52,15 @@ def build_model(args):
             model.load_model(model_name_or_path=model_name_or_path)
         else:
             model.load_model()
+    elif model_type == "qwen3_5_vllm_oai":
+        from models.qwen3_5_vllm_oai import Qwen3_5_VLLM_OAI_Model
+
+        model = Qwen3_5_VLLM_OAI_Model(
+            endpoint_url=args.endpoint_url,
+            served_model_name=args.served_model_name,
+            generation_kwargs=args.generation_kwargs,
+            timeout=args.timeout
+        )
     elif model_type == "holo1_5":
         from models.holo1_5 import Holo1_5Model
 
@@ -172,5 +181,27 @@ def build_model(args):
         model.load_model()
     else:
         raise ValueError(f"Unsupported model type {model_type}.")
+
+    # NOTE: Qwen3_5_VLLM_OAI_Model's args not impacted by this.
     model.set_generation_config(temperature=0, max_new_tokens=4096)
+
+    # Agent wrappers (Qwen3_5_VLLM_OAI_Model only); see scripts/verify_run.sh for the released tiers:
+    #   tier 1: the model alone
+    #   tier 2: --zoomin            ZoominAgent
+    #   tier 3: --zoomin --prescale PrescaleAgent(ZoominAgent)
+    #   tier 4: --self_verify   SelfVerifyAgent (models/self_verify_agent.py)
+    # Every agent setting is its constructor default.
+    if getattr(args, "self_verify", False):
+        if getattr(args, "zoomin", False) or getattr(args, "prescale", False):
+            raise ValueError("--self_verify runs its own zoom-in and prescale; it excludes --zoomin and --prescale.")
+        from models.self_verify_agent import SelfVerifyAgent
+        model = SelfVerifyAgent(core_model=model)
+    else:
+        if getattr(args, "zoomin", False):
+            from models.zoomin_agent import ZoominAgent
+            model = ZoominAgent(core_model=model)
+        if getattr(args, "prescale", False):  # outermost: the zoom-in crop is then taken from the upscaled image
+            from models.zoomin_agent import PrescaleAgent
+            model = PrescaleAgent(core_model=model)
+
     return model
