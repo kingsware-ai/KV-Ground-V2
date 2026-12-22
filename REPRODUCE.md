@@ -17,7 +17,7 @@ built into the agent classes, so a tier needs no further options.
 
 ## Expected results
 
-The reference results, and the outputs of our runs, are on the model card: **`<MODEL_LINK>`**.
+The [model card](https://huggingface.co/kingsware-ai/KV-Ground-V2) reports three-run means. [Reference results](results/) contain one run per tier.
 
 Runs vary by a few tenths of a point even at temperature 0, because vLLM batching is not bit-exact between runs, so
 compare the mean of several runs, not a single run.
@@ -48,8 +48,8 @@ We manage the environment with [uv](https://docs.astral.sh/uv/getting-started/in
 Python 3.12 if the machine does not have it:
 
 ```bash
-git clone <REPO_URL> sspro-fork
-cd sspro-fork
+git clone https://github.com/kingsware-ai/KV-Ground-V2.git sspro-kv-ground-v2
+cd sspro-kv-ground-v2
 uv venv --python 3.12 ~/venvs/sspro-eval
 uv pip install --python ~/venvs/sspro-eval -r requirements_release.txt
 ```
@@ -76,13 +76,8 @@ The folder must hold `images/` and `annotations/` (26 JSON files, 1,581 samples)
 
 ## 3. Model
 
-Download the merged model weights from **`<MODEL_LINK>`** into a local folder, for example `/path/to/model`. The folder
-holds `config.json`, the tokenizer files, the chat template and 12 `model-*.safetensors` shards. If it also holds
-`MANIFEST.sha256.txt`, check the download with:
-
-```bash
-cd /path/to/model && sha256sum -c MANIFEST.sha256.txt
-```
+Download the merged model weights from [Hugging Face](https://huggingface.co/kingsware-ai/KV-Ground-V2) into a local folder, for example `/path/to/model`. The folder
+holds `config.json`, the tokenizer files, the chat template and 13 `*.safetensors` files.
 
 ## 4. Verify our results (recommended)
 
@@ -142,7 +137,7 @@ docker run -d \
   -e VLLM_HTTP_MAX_REQUEST_BODY_SIZE=1073741824 \
   vllm/vllm-openai:v0.33.0-x86_64 \
   /model \
-  --served-model-name ckpt_380 \
+  --served-model-name KV-Ground-V2 \
   --data-parallel-size 8 \
   --tensor-parallel-size 1 \
   --max-model-len 65536 \
@@ -188,7 +183,7 @@ AGENT="--self_verify"   # t1: ""   t2: "--zoomin"   t3: "--zoomin --prescale"   
   --gt_type positive \
   --inst_style instruction \
   --endpoint_url http://localhost:18000/v1/chat/completions \
-  --served_model_name ckpt_380 \
+  --served_model_name KV-Ground-V2 \
   --num_workers 128 \
   --timeout 900 \
   --generation_kwargs '{"max_tokens": 16384, "temperature": 0.0, "chat_template_kwargs": {"enable_thinking": true}}' \

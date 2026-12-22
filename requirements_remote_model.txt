@@ -1,5 +1,0 @@
-# Model is served remote, e.g., via vLLM endpoint. So it only contains the core eval requirements
-
-httpx
-tqdm
-Pillow

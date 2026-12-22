@@ -20,6 +20,6 @@ print(f"{'tier':<5} {'n':>2}  {'mean':>6}  {'std':>5}  runs (accuracy, correct /
 for tier in sorted(runs, reverse=True):
     r = sorted(runs[tier])
     acc = [a for _, a, _, _ in r]
-    std = statistics.stdev(acc) if len(acc) > 1 else float("nan")
+    std = f"{statistics.stdev(acc):5.2f}" if len(acc) > 1 else f"{'-':>5}"   # sample std needs 2+ runs
     detail = ", ".join(f"r{k} {a:.2f} ({c}/{n})" for k, a, c, n in r)
-    print(f"{tier:<5} {len(acc):>2}  {statistics.mean(acc):6.2f}  {std:5.2f}  {detail}")
+    print(f"{tier:<5} {len(acc):>2}  {statistics.mean(acc):6.2f}  {std}  {detail}")

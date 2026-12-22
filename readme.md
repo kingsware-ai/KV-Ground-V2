@@ -1,41 +1,39 @@
-# ScreenSpot-Pro: GUI Grounding for Professional High-Resolution Computer Use
-![Contributions welcome](https://img.shields.io/badge/contributions-welcome-orange.svg?style=for-the-badge)
-[![Research Paper](https://img.shields.io/badge/Paper-brightgreen.svg?style=for-the-badge)](https://likaixin2000.github.io/papers/ScreenSpot_Pro.pdf)
-[![Huggingface Dataset](https://img.shields.io/badge/Dataset-blue.svg?style=for-the-badge)](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro)
-[![Leaderboard](https://img.shields.io/badge/Leaderboard-8A2BE2?style=for-the-badge)](https://gui-agent.github.io/grounding-leaderboard)
+# KV-Ground-V2
 
-## 📢 Updates
-(May 19, 2025) 🔥🔥🔥 We're excited to introduce our new model, [SE-GUI](https://github.com/YXB-NKU/SE-GUI)!  It achieves **47.2%** accuracy with a **7B model** and **35.9%** with a **3B model** — trained on just **3k open-source samples**. Check out [the arxiv paper](https://arxiv.org/pdf/2505.12370)!
+Kingsware AI evaluates a 27B vision-language model on ScreenSpot-Pro. The task is to locate a UI element in a high-resolution screenshot from an English instruction.
 
-(Feb 21, 2025) We’re excited to see our work acknowledged and used as a benchmark in several great projects: [Omniparser v2](https://www.microsoft.com/en-us/research/articles/omniparser-v2-turning-any-llm-into-a-computer-use-agent/), [Qwen2.5-VL](https://arxiv.org/pdf/2502.13923), [UI-TARS](https://arxiv.org/pdf/2501.12326), [UGround](https://x.com/ysu_nlp/status/1882618596863717879), [AGUVIS](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/issues/2), ...
+[Model and weights](https://huggingface.co/kingsware-ai/KV-Ground-V2) · [Reproduction guide](REPRODUCE.md) · [ScreenSpot-Pro dataset](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro)
 
-(Jan 4, 2025) The paper and dataset are released. Please also check out [ScreenSpot-v2-variants](https://huggingface.co/datasets/likaixin/ScreenSpot-v2-variants) which contains more instruction styles (original instruction, action, target UI description, and negative instructions).
+## Reference runs
 
-## Set Up
+Each row links to one run on 8 H100 GPUs at temperature 0. Accuracy is the share of predicted clicks inside the annotated boxes across the same 1,581 examples. The model card separately reports three-run means.
 
-Before you begin, ensure your environment variables are set:
+| Inference setting | Run | Correct | Overall | Text | Icon |
+|---|---|---:|---:|---:|---:|
+| T1, single call | [h100_t1_r1](results/h100_t1_r1/results.json) | 1246/1581 | 78.81% | 90.28% | 60.26% |
+| T2, zoom-in | [h100_t2_r2](results/h100_t2_r2/results.json) | 1319/1581 | 83.43% | 92.73% | 68.38% |
+| T3, prescale + zoom-in | [h100_t3_r1](results/h100_t3_r1/results.json) | 1331/1581 | 84.19% | 92.94% | 70.03% |
+| T4, self-verify | [h100_t4_r2](results/h100_t4_r2/results.json) | 1380/1581 | 87.29% | 95.19% | 74.50% |
 
-- `OPENAI_API_KEY`: Your OpenAI API key.
+T1 uses one model call. T2 adds a second call on a crop. T3 also enlarges eligible screenshots before zooming. T4 uses the same model for verification, search and voting, averaging about 14 calls per example. Compare T4 with other multi-call systems.
 
-## Evaluation
-Use the shell scripts to launch the evaluation. 
-```bash 
-bash run_ss_pro.sh
+## Reproduction
+
+Follow [the setup and evaluation steps](REPRODUCE.md) to prepare the dataset, serve the weights with vLLM and run the evaluation client. The [submission notebook](leaderboard_submission.ipynb) converts evaluation files to the leaderboard format. Use a distinct filename per tier when placing the four JSON files in a single input directory.
+
+## Attribution
+
+This repository adapts the [ScreenSpot-Pro evaluation code](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding). See the [upstream documentation and citation](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/tree/dbe00114bc53a32c61c1a267786da85967710da8) and [MIT license](LICENSE). Model licensing is documented on the model card.
+
+## Source history
+
+The evaluation code descends from [ScreenSpot-Pro at dbe0011](https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding/commit/dbe00114bc53a32c61c1a267786da85967710da8). Commit `0513ea78e8c6ce9c78b3d8914c111fbf13584ef5` introduced KV-Ground-V2. To inspect subsequent upstream changes in a fresh clone, run:
+
+```bash
+git remote add upstream https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding.git
+git fetch upstream main
+git log --oneline HEAD..upstream/main
+git diff upstream/main...HEAD --stat
 ```
-or
-```bash 
-bash run_ss_pro_cn.sh
-```
 
-# Citation
-Please consider citing if you find our work useful:
-```plain
-@inproceedings{
-    li2025screenspotpro,
-    title={ScreenSpot-Pro: {GUI} Grounding for Professional High-Resolution Computer Use},
-    author={Kaixin Li and Meng Ziyang and Hongzhan Lin and Ziyang Luo and Yuchen Tian and Jing Ma and Zhiyong Huang and Tat-Seng Chua},
-    booktitle={Workshop on Reasoning and Planning for Large Language Models},
-    year={2025},
-    url={https://openreview.net/forum?id=XaKNDIAHas}
-}
-```
+These commands leave the evaluation version unchanged.

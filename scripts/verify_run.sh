@@ -16,11 +16,11 @@
 #   VLLM_IMAGE, NAME (container name), PORT
 #
 # Server: TP 1, DP = number of GPUs, max_model_len 65536, max_pixels 48M. Decoding: temperature 0, thinking on,
-# max_tokens 16384. Runs only from a clean checkout of the released code (WANT below).
+# max_tokens 16384. Runs only from a clean checkout of the released code (CODE_SHA256 below).
 set -uo pipefail
 TIERS=${1:-t4,t3,t2,t1}; RUNS=${2:-3}
 CODE=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)   # repo root (this script lives in scripts/)
-WANT=f292d0e9ab923e2703ff483a3c6ac4a5c7baa08e
+CODE_SHA256=f38a09bb86a295b5bf471d7dc88235cbefa46bd0a0ad7e4eb6e045da75491281   # code_sha256 of the released code, see code_sha256() below
 MODEL=${MODEL:-}; DATA=${DATA:-}
 PY=${PY:-$HOME/venvs/sspro-eval/bin/python}
 OUT=${OUT:-$HOME/sspro-verify}
@@ -35,9 +35,12 @@ log() { echo "$(date -u +%FT%TZ) $*" | tee -a $OUT/runner.log; }
 # 1. checks: released code, clean checkout, inputs present
 for T in ${TIERS//,/ }; do [[ $T =~ ^t[1-4]$ ]] || die "unknown tier: $T (use t1, t2, t3, t4)"; done
 [[ $RUNS =~ ^[1-9][0-9]*$ ]] || die "runs must be a positive number: $RUNS"
-# HEAD may differ from WANT only in scripts, docs and reference results (a commit cannot record its own hash)
-git -C $CODE diff --quiet $WANT HEAD -- . ':(exclude)scripts' ':(exclude)REPRODUCE.md' \
-  ':(exclude)requirements_release.txt' ':(exclude)results' || die "code differs from the released commit $WANT"
+# The code must be the released code: a hash over every tracked file of HEAD except scripts/, docs and reference
+# results, so it holds in any clone, whatever the commit hash (a commit cannot record its own hash).
+code_sha256() { git -C $CODE ls-tree -r HEAD \
+  | awk -F'\t' '$2 !~ /^(scripts\/|results\/|REPRODUCE\.md$|readme\.md$|requirements_release\.txt$)/' \
+  | sha256sum | cut -c1-64; }
+[ "$(code_sha256)" = "$CODE_SHA256" ] || die "code differs from the released code (code_sha256 $(code_sha256), want $CODE_SHA256)"
 [ -z "$(git -C $CODE status --porcelain)" ] || die "the checkout has local changes or untracked files (git status)"
 [ -n "$MODEL" ] || die "set MODEL to the model folder (see REPRODUCE.md)"
 [ -n "$DATA" ] || die "set DATA to the ScreenSpot-Pro folder (see REPRODUCE.md)"
@@ -67,7 +70,7 @@ docker rm -f $NAME >/dev/null 2>&1 || true
 trap 'docker rm -f $NAME >/dev/null 2>&1 || true' EXIT
 docker run -d --name $NAME --gpus "\"device=$GPUS\"" -p $PORT:8000 -v $MODEL:/model:ro --shm-size 128g \
   -e VLLM_FLASHINFER_ALLREDUCE_BACKEND=trtllm -e VLLM_HTTP_MAX_REQUEST_BODY_SIZE=1073741824 \
-  $VLLM_IMAGE /model --served-model-name ckpt_380 --data-parallel-size $DP --tensor-parallel-size $TP \
+  $VLLM_IMAGE /model --served-model-name KV-Ground-V2 --data-parallel-size $DP --tensor-parallel-size $TP \
   --max-model-len $MAXLEN --limit-mm-per-prompt.image 2 --limit-mm-per-prompt.video 0 --limit-mm-per-prompt.audio 0 \
   --mm-encoder-tp-mode data --gpu-memory-utilization 0.9 --max-num-seqs $MNS \
   --mm-processor-kwargs "{\"max_pixels\": $PX, \"min_pixels\": 65536}" >/dev/null || die "docker run failed"
@@ -92,7 +95,7 @@ for RUN in "${TODO[@]}"; do
   esac
   D=$OUT/${HOST}_$RUN; mkdir -p $D
   { echo "host=$(hostname) run=$RUN tier=$TIER agent='$AGENT' gpus=$GPUS tp=$TP dp=$DP start=$(date -u +%FT%TZ)"
-    echo "code=$CODE $(git -C $CODE rev-parse HEAD) branch=$(git -C $CODE rev-parse --abbrev-ref HEAD) clean"
+    echo "code=$CODE $(git -C $CODE rev-parse HEAD) branch=$(git -C $CODE rev-parse --abbrev-ref HEAD) code_sha256=$(code_sha256) clean"
     if [ -f $MODEL/MANIFEST.sha256.txt ]; then echo "model=$MODEL manifest_sha256=$(sha256sum $MODEL/MANIFEST.sha256.txt | cut -d' ' -f1)"
     else echo "model=$MODEL (no MANIFEST.sha256.txt)"; fi
     echo "server: $VLLM_IMAGE max_model_len=$MAXLEN max_num_seqs=$MNS max_pixels=$PX; decoding: temperature=0 thinking max_tokens=$MAXTOK"
@@ -101,7 +104,7 @@ for RUN in "${TODO[@]}"; do
   NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 PYTHONDONTWRITEBYTECODE=1 $PY -u eval_screenspot_pro.py \
     --model_type qwen3_5_vllm_oai --screenspot_imgs $DATA/images --screenspot_test $DATA/annotations \
     --task all --language en --gt_type positive --inst_style instruction --log_path $D/results.json.part \
-    --endpoint_url http://localhost:$PORT/v1/chat/completions --served_model_name ckpt_380 \
+    --endpoint_url http://localhost:$PORT/v1/chat/completions --served_model_name KV-Ground-V2 \
     --num_workers $WORKERS --timeout $TO \
     --generation_kwargs "{\"max_tokens\": $MAXTOK, \"temperature\": 0.0, \"chat_template_kwargs\": {\"enable_thinking\": true}}" \
     $AGENT 2>&1 | tr '\r' '\n' | grep -vE '^\s*[0-9]+%\|' > $D/eval_log.txt
