@@ -2,7 +2,9 @@
 
 Kingsware AI evaluates a 27B vision-language model on ScreenSpot-Pro. The task is to locate a UI element in a high-resolution screenshot from an English instruction.
 
-[Model and weights](https://huggingface.co/kingsware-ai/KV-Ground-V2) · [Reproduction guide](REPRODUCE.md) · [ScreenSpot-Pro dataset](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro)
+[Model card](https://huggingface.co/kingsware-ai/KV-Ground-V2) · [Model files](https://huggingface.co/kingsware-ai/KV-Ground-V2/tree/main) · [Reproduction guide](REPRODUCE.md) · [ScreenSpot-Pro dataset](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro)
+
+While the model is private, access requires a Hugging Face account with permission to read the model repository.
 
 ## Reference runs
 
@@ -18,6 +20,8 @@ Each row links to one run on 8 H100 GPUs at temperature 0. Accuracy is the share
 T1 uses one model call. T2 adds a second call on a crop. T3 also enlarges eligible screenshots before zooming. T4 uses the same model for verification, search and voting, averaging about 14 calls per example. Compare T4 with other multi-call systems.
 
 ## Reproduction
+
+The zoom, prescale and self-verification settings were tuned on ScreenSpot-Pro. Keep this in mind when comparing methods across benchmarks.
 
 Follow [the setup and evaluation steps](REPRODUCE.md) to prepare the dataset, serve the weights with vLLM and run the evaluation client. The [submission notebook](leaderboard_submission.ipynb) converts evaluation files to the leaderboard format. Use a distinct filename per tier when placing the four JSON files in a single input directory.
 

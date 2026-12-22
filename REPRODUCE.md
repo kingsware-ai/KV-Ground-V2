@@ -76,10 +76,12 @@ The folder must hold `images/` and `annotations/` (26 JSON files, 1,581 samples)
 
 ## 3. Model
 
-Download the merged model weights from [Hugging Face](https://huggingface.co/kingsware-ai/KV-Ground-V2) into a local folder, for example `/path/to/model`. The folder
+Download all model files from [Hugging Face](https://huggingface.co/kingsware-ai/KV-Ground-V2/tree/main) into a local folder, for example `/path/to/model`. The folder
 holds `config.json`, the tokenizer files, the chat template and 13 `*.safetensors` files.
 
 ## 4. Verify our results (recommended)
+
+**Before running:** Use an isolated host. The script removes any existing Docker container named `vllm_verify` (or the name supplied in `NAME`) and publishes the service on all host interfaces by default. Choose an unused container name and restrict network access to the server.
 
 To check our numbers, run `scripts/verify_run.sh`. It starts the vLLM server with the settings we used, runs the tiers
 and stops the server again, so you do not need step 5. Point it at steps 1 to 3 and at a folder for the results:
