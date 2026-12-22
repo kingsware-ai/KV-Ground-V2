@@ -17,7 +17,7 @@ built into the agent classes, so a tier needs no further options.
 
 ## Expected results
 
-The [model card](https://huggingface.co/kingsware-ai/KV-Ground-V2) reports three-run means. [Reference results](results/) contain one run per tier.
+The reference results, and the outputs of our runs, are on the model card: **`https://huggingface.co/kingsware-ai/KV-Ground-V2`**.
 
 Runs vary by a few tenths of a point even at temperature 0, because vLLM batching is not bit-exact between runs, so
 compare the mean of several runs, not a single run.
@@ -76,12 +76,10 @@ The folder must hold `images/` and `annotations/` (26 JSON files, 1,581 samples)
 
 ## 3. Model
 
-Download all model files from [Hugging Face](https://huggingface.co/kingsware-ai/KV-Ground-V2/tree/main) into a local folder, for example `/path/to/model`. The folder
+Download the merged model weights from **`https://huggingface.co/kingsware-ai/KV-Ground-V2`** into a local folder, for example `/path/to/model`. The folder
 holds `config.json`, the tokenizer files, the chat template and 13 `*.safetensors` files.
 
 ## 4. Verify our results (recommended)
-
-**Before running:** Use an isolated host. The script removes any existing Docker container named `vllm_verify` (or the name supplied in `NAME`) and publishes the service on all host interfaces by default. Choose an unused container name and restrict network access to the server.
 
 To check our numbers, run `scripts/verify_run.sh`. It starts the vLLM server with the settings we used, runs the tiers
 and stops the server again, so you do not need step 5. Point it at steps 1 to 3 and at a folder for the results:
